@@ -25,36 +25,10 @@
 		</dependencies>
 	</dependencyManagement>
 	<dependencies>
-		<!-- NOTE: These versions should be un sync with the ones of the /bin/install-xerces-m2.sh and /bin/install-xerces-m2.bat files -->
 		<dependency>
-			<groupId>xml-apis</groupId>
-			<artifactId>xml-apis</artifactId>
-			<version>1.4.02</version>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>xerces</groupId>
-			<artifactId>xercesImpl</artifactId>
-			<version>2.12.2</version>
-			<classifier>xml-schema-1.1</classifier>
-			<scope>compile</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.eclipse.wst.xml</groupId>
-			<artifactId>xpath2</artifactId>
-			<version>1.2.1</version>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>edu.princeton.cup</groupId>
-			<artifactId>java-cup</artifactId>
-			<version>10k</version>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.ibm.icu</groupId>
-			<artifactId>icu4j</artifactId>
-			<version>4.2</version>
+			<groupId>io.github.xmlschema11</groupId>
+			<artifactId>xmlschema11-parser</artifactId>
+			<version>2.12.3-4</version>
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
@@ -90,31 +64,7 @@
 				<configuration>
 					<filters>
 						<filter>
-							<artifact>xml-apis:*</artifact>
-							<excludes>
-								<exclude>META-INF/*.MF</exclude>
-							</excludes>
-						</filter>
-						<filter>
-							<artifact>xerces:*</artifact>
-							<excludes>
-								<exclude>META-INF/*.MF</exclude>
-							</excludes>
-						</filter>
-						<filter>
-							<artifact>org.eclipse.wst.xml:*</artifact>
-							<excludes>
-								<exclude>META-INF/*.MF</exclude>
-							</excludes>
-						</filter>
-						<filter>
-							<artifact>edu.princeton.cup:*</artifact>
-							<excludes>
-								<exclude>META-INF/*.MF</exclude>
-							</excludes>
-						</filter>
-						<filter>
-							<artifact>com.ibm.icu:*</artifact>
+							<artifact>io.github.xmlschema11:*</artifact>
 							<excludes>
 								<exclude>META-INF/*.MF</exclude>
 							</excludes>
