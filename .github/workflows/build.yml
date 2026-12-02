@@ -10,9 +10,12 @@ on:
   create:
     tags:
       - "*"
-  repository_dispatch:
-    types:
-      - build
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release (for example 1.2.3). Leave it empty to run the tests only
+        required: false
+        type: string
 
 jobs:
   build:
@@ -26,23 +29,46 @@ jobs:
           - os: ubuntu-latest
             may-publish: true
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     env:
       MAVEN_OPTS: -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
     steps:
       - name: Check new version
-        if: matrix.may-publish && github.event_name == 'create' && github.event.ref_type == 'tag'
+        if: matrix.may-publish && (github.event_name == 'workflow_dispatch' && inputs.version || github.event_name == 'create' && github.event.ref_type == 'tag')
         id: check-tag
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          tagName="${GITHUB_REF#refs/tags/}"
-          if printf '%s' "$tagName" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "tag=$tagName" >>"$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tagName="$VERSION"
+          else
+            tagName="${GITHUB_REF#refs/tags/}"
           fi
+          if ! [[ "$tagName" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "::error::The version must be like 1.2.3, not $tagName"
+              exit 1
+            fi
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo '::error::Releases must be made from the main branch'
+              exit 1
+            fi
+            if [ -n "$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$tagName")" ]; then
+              echo "::error::The tag $tagName already exists"
+              exit 1
+            fi
+          fi
+          echo "tag=$tagName" >>"$GITHUB_OUTPUT"
       -
         name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       -
         name: Set up JDK 11
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '11'
           distribution: temurin
@@ -69,13 +95,38 @@ jobs:
         name: Print version
         run: java -jar concrete-cif.jar --version
       -
-        name: Test jar (POSIX)
-        if: startsWith(matrix.os, 'windows') == false
-        run: ./.github/workflows/test-jar.sh
-      -
-        name: Test jar (Windows)
-        if: startsWith(matrix.os, 'windows')
-        run: ./.github/workflows/test-jar.ps1
+        name: Test jar
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          cp "$GITHUB_WORKSPACE/concrete-cif.jar" .
+          echo 'Test good CIFs with jar'
+          rc=0
+          java -jar concrete-cif.jar "$GITHUB_WORKSPACE/src/test/resources/cifs-good" >good.log 2>&1 || rc=$?
+          echo '::group::Output'
+          cat good.log
+          echo '::endgroup::'
+          if [ $rc -ne 0 ]; then
+            echo "::error::Expected exit code 0, got $rc"
+            exit 1
+          fi
+          echo "$(grep -c '\.\.\. passed\.' good.log) good CIFs accepted, as expected"
+          echo
+          echo 'Test bad CIFs with jar'
+          rc=0
+          java -jar concrete-cif.jar "$GITHUB_WORKSPACE/src/test/resources/cifs-bad" >bad.log 2>&1 || rc=$?
+          echo '::group::Output'
+          cat bad.log
+          echo '::endgroup::'
+          if [ $rc -ne 1 ]; then
+            echo "::error::Expected exit code 1, got $rc"
+            exit 1
+          fi
+          if grep -q '\.\.\. passed\.' bad.log; then
+            echo '::error::Some bad CIFs passed'
+            exit 1
+          fi
+          echo "$(grep -c '\.\.\. FAILED\.' bad.log) bad CIFs rejected, as expected"
       -
         name: Calculate hash
         if: steps.check-tag.outputs.tag
@@ -83,11 +134,13 @@ jobs:
       -
         name: Create release
         if: steps.check-tag.outputs.tag
-        uses: marvinpinto/action-automatic-releases@latest
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
-          files: |
-            concrete-cif.jar
-            concrete-cif.jar.sha1
-            src/main/resources/concrete-cif-1.0.xsd
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.check-tag.outputs.tag }}
+        # the tag is created here when it doesn't exist yet
+        run: >
+          gh release create "$TAG"
+          concrete-cif.jar
+          concrete-cif.jar.sha1
+          src/main/resources/concrete-cif-1.0.xsd
+          --title "$TAG" --generate-notes --target "$GITHUB_SHA"
