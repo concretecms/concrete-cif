@@ -26,8 +26,7 @@ In order to solve this problem, you can use the [`concrete-cif.jar` app](https:/
 
 1. You need a Java JDK (at least 11) - see for example [Eclipse Temurin](https://adoptium.net/)
 2. You need [Apache Maven](https://maven.apache.org/)
-3. You need to download Xerces locally by using the `bin/install-xerces-m2.sh` script (on Windows: `bin\install-xerces-m2.bat` or `bin\install-xerces-m2.ps1`)
-4. Run `mvn verify`
+3. Run `mvn verify`
 
 ## Using the XSD in an IDE
 
